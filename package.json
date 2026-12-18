@@ -1,11 +1,9 @@
 {
-    "name": "garea.js",
+    "name": "garea-crop",
     "title": "Garea.js",
-    "version": "1.0.3",
+    "version": "1.2.1",
     "description": "A simple selection of area in JavaScript",
-    "authors": [
-        "Giovane Santos <giovanesantos1999@gmail.com>"
-    ],
+    "author": "Hector Rodrigues da Silva <hectddos103@gmail.com>",
     "license": "MIT",
     "main": "./dist/garea.common.js",
     "module": "./dist/garea.esm.js",
@@ -22,29 +20,11 @@
     "engines": {
         "node": ">=10.0"
     },
-    "repository": {
-        "type": "git",
-        "url": "git+https://github.com/GIovaneSantosSilva/garea.js.git"
-    },
-    "bugs": {
-        "url": "https://github.com/GIovaneSantosSilva/garea.js/issues"
-    },
     "files": [
         "dist",
         "LICENSE",
         "README.md",
         "types/index.d.ts"
-    ],
-    "keywords": [
-        "area",
-        "garea",
-        "garea.js",
-        "crop",
-        "image",
-        "select",
-        "react-area",
-        "react-crop",
-        "react-garea"
     ],
     "devDependencies": {
         "@babel/core": "^7.12.10",

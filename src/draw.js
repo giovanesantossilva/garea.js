@@ -8,6 +8,8 @@ export class Draw {
     #drags = null;
     #points = null;
     #disable = false;
+    #dragAll = false;
+    #dragStart = null;
     #config = {
         radius: 5,
         margin: 30,
@@ -40,8 +42,8 @@ export class Draw {
         this.#canvas = canvas;
         this.#context = context;
         this.#resolution = {
-            width: this.#canvas.offsetWidth,
-            height: this.#canvas.offsetHeight
+            width: Math.round(this.#canvas.offsetWidth),
+            height: Math.round(this.#canvas.offsetHeight)
         }
     }
 
@@ -110,8 +112,8 @@ export class Draw {
     }
 
     setPoints(points) {
-        if (this.#config.type === 'line' && points.length > 2) {
-            throw new DrawError('Line type must have only two points');
+        if (this.#config.type === 'line' && points.length > 8) {
+            throw new DrawError('Line type must have at most eight points');
         }
         if (this.#config.type === 'area' && points.length < 3) {
             throw new DrawError('Area type must have three points or more');
@@ -120,7 +122,7 @@ export class Draw {
         this.#points = {};
         points.forEach((point, index) => {
             this.#drags[`p${index + 1}`] = false;
-            this.#points[`p${index + 1}`] = point;
+            this.#points[`p${index + 1}`] = { x: Math.round(point.x), y: Math.round(point.y) };
         });
         return this;
     }
@@ -128,21 +130,29 @@ export class Draw {
     #validatePoints() {
         if(this.#points) return;
         if (this.#config.type === 'line') {
+            const w = this.#resolution.width;
+            const h = this.#resolution.height;
             this.setPoints([
-                { x: this.#resolution.width * .25, y: this.#resolution.height / 2 },
-                { x: this.#resolution.width * .75, y: this.#resolution.height / 2 }
+                { x: Math.round(w * .1),   y: Math.round(h / 2) },
+                { x: Math.round(w * .214), y: Math.round(h / 2) },
+                { x: Math.round(w * .329), y: Math.round(h / 2) },
+                { x: Math.round(w * .443), y: Math.round(h / 2) },
+                { x: Math.round(w * .557), y: Math.round(h / 2) },
+                { x: Math.round(w * .671), y: Math.round(h / 2) },
+                { x: Math.round(w * .786), y: Math.round(h / 2) },
+                { x: Math.round(w * .9),   y: Math.round(h / 2) },
             ]);
         }
         if (this.#config.type === 'area') {
             this.setPoints([
                 { x: this.#config.margin, y: this.#config.margin },
-                { x: (this.#resolution.width - this.#config.margin) / 2, y: this.#config.margin },
+                { x: Math.round((this.#resolution.width - this.#config.margin) / 2), y: this.#config.margin },
                 { x: this.#resolution.width - this.#config.margin, y: this.#config.margin },
-                { x: this.#resolution.width - this.#config.margin, y: (this.#resolution.height - this.#config.margin) / 2 },
+                { x: this.#resolution.width - this.#config.margin, y: Math.round((this.#resolution.height - this.#config.margin) / 2) },
                 { x: this.#resolution.width - this.#config.margin, y: this.#resolution.height - this.#config.margin },
-                { x: (this.#resolution.width - this.#config.margin) / 2, y: this.#resolution.height - this.#config.margin },
+                { x: Math.round((this.#resolution.width - this.#config.margin) / 2), y: this.#resolution.height - this.#config.margin },
                 { x: this.#config.margin, y: this.#resolution.height - this.#config.margin },
-                { x: this.#config.margin, y: (this.#resolution.height - this.#config.margin) / 2 }
+                { x: this.#config.margin, y: Math.round((this.#resolution.height - this.#config.margin) / 2) }
             ]);
         }
     }
@@ -182,17 +192,32 @@ export class Draw {
         this.#context.closePath();
     }
 
+    #drawLine() {
+        this.#context.beginPath();
+        const pts = Object.values(this.#points);
+        this.#context.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) {
+            this.#context.lineTo(pts[i].x, pts[i].y);
+        }
+        this.#context.stroke();
+    }
+
     #createArea() {
         this.#context.globalCompositeOperation = 'source-over';
         this.#context.fillStyle = this.#colors.area;
         this.#context.strokeStyle = this.#colors.stroke;
         this.#context.lineWidth = this.#config.stroke;
-        this.#drawArea();
-        this.#context.stroke();
-        this.#context.fill();
+        if (this.#config.type === 'line') {
+            this.#drawLine();
+        } else {
+            this.#drawArea();
+            this.#context.stroke();
+            this.#context.fill();
+        }
     }
 
     #clearArea() {
+        if (this.#config.type === 'line') return;
         this.#context.globalCompositeOperation = 'destination-out';
         this.#drawArea();
         this.#context.fill();
@@ -207,23 +232,25 @@ export class Draw {
     }
 
     createListeners() {
-        this.#canvas.onmouseup = this.#onMouseUp.bind(this);
-        this.#canvas.onmouseout = this.#onMouseOut.bind(this);
         this.#canvas.onmousedown = this.#onMouseDown.bind(this);
-        this.#canvas.onmousemove = this.#onMouseMove.bind(this);
+        document.addEventListener('mousemove', this.#onMouseMove.bind(this));
+        document.addEventListener('mouseup', this.#onMouseUp.bind(this));
     }
 
-    #onMouseOut() {
-        this.#canvas.style.cursor = 'default';
-        this.#drags = {};
-        for (const point in this.#points) {
-            if(this.#points.hasOwnProperty(point)) {
-                this.#drags[point] = false;
-            }
-        }
+    #getPosition(event) {
+        const rect = this.#canvas.getBoundingClientRect();
+        const x = Math.round(Math.max(this.#config.radius, Math.min(event.clientX - rect.left, this.#resolution.width - this.#config.radius)));
+        const y = Math.round(Math.max(this.#config.radius, Math.min(event.clientY - rect.top, this.#resolution.height - this.#config.radius)));
+        return { x, y };
+    }
+
+    #isInsideArea(x, y) {
+        this.#drawArea();
+        return this.#context.isPointInPath(x, y);
     }
 
     #onMouseDown(event) {
+        let pointHit = false;
         for(let point in this.#points) {
             if(this.#points.hasOwnProperty(point)) {
                 if(
@@ -234,40 +261,60 @@ export class Draw {
                 ) {
                     this.#drags[point] = true;
                     this.#canvas.style.cursor = 'crosshair';
+                    pointHit = true;
                     break;
                 }
             }
+        }
+        if(!pointHit && this.#isInsideArea(event.offsetX, event.offsetY)) {
+            this.#dragAll = true;
+            this.#dragStart = { x: event.offsetX, y: event.offsetY };
+            this.#canvas.style.cursor = 'move';
         }
         this.#callbacks.onmousedown({ x: event.offsetX, y: event.offsetY });
     }
 
     #onMouseUp(event) {
-        if(Object.values(this.#drags).indexOf(true) !== -1) {
+        if(Object.values(this.#drags).indexOf(true) !== -1 || this.#dragAll) {
             this.#callbacks.onchange(this.getPoints());
         }
         this.#canvas.style.cursor = 'default';
-        this.#drags = {};
-        for (const point in this.#points) {
-            if(this.#points.hasOwnProperty(point)) {
-                this.#drags[point] = false;
-            }
+        for (const point in this.#drags) {
+            this.#drags[point] = false;
         }
-        this.#callbacks.onmouseup({ x: event.offsetX, y: event.offsetY });
+        this.#dragAll = false;
+        this.#dragStart = null;
+        const pos = this.#getPosition(event);
+        this.#callbacks.onmouseup(pos);
     }
 
     #onMouseMove(event) {
         if (this.#disable) return;
-        if(
-            event.offsetX > this.#config.radius && event.offsetX <= (this.#resolution.width - this.#config.radius) &&
-            event.offsetY > this.#config.radius && event.offsetY <= (this.#resolution.height - this.#config.radius)
-        ) {
-            for (let drag in this.#drags) {
-                if(this.#drags.hasOwnProperty(drag)) {
-                    if(this.#drags[drag]) {
-                        this.#points[drag] =  { x: event.offsetX, y: event.offsetY };
-                        this.#recreate();
-                    }
-                }
+        const pos = this.#getPosition(event);
+        if(this.#dragAll) {
+            const dx = pos.x - this.#dragStart.x;
+            const dy = pos.y - this.#dragStart.y;
+            const points = Object.values(this.#points);
+            const minX = Math.min(...points.map(p => p.x));
+            const maxX = Math.max(...points.map(p => p.x));
+            const minY = Math.min(...points.map(p => p.y));
+            const maxY = Math.max(...points.map(p => p.y));
+            const clampedDx = Math.max(this.#config.radius - minX, Math.min(dx, this.#resolution.width - this.#config.radius - maxX));
+            const clampedDy = Math.max(this.#config.radius - minY, Math.min(dy, this.#resolution.height - this.#config.radius - maxY));
+            for (let point in this.#points) {
+                this.#points[point] = {
+                    x: Math.round(this.#points[point].x + clampedDx),
+                    y: Math.round(this.#points[point].y + clampedDy)
+                };
+            }
+            this.#dragStart = { x: Math.round(this.#dragStart.x + clampedDx), y: Math.round(this.#dragStart.y + clampedDy) };
+            this.#recreate();
+            return;
+        }
+        for (let drag in this.#drags) {
+            if(this.#drags[drag]) {
+                this.#points[drag] = pos;
+                this.#recreate();
             }
         }
     }

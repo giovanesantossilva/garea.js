@@ -1,11 +1,6 @@
-<img src="./logo.png" width="200" height="auto">
+<img src="./logo_garea_white.png" width="200" height="auto">
 
 > A simple selection of area in JavaScript
-
-![Version](https://img.shields.io/github/package-json/v/giovanesantossilva/garea.js)
-![Project Size](https://img.shields.io/bundlephobia/min/garea.js@latest) 
-![Dependencies](https://img.shields.io/github/languages/top/giovanesantossilva/garea.js) 
-![Licence](https://img.shields.io/github/license/giovanesantossilva/garea.js)
 
 <img src="./preview.png" width="500" height="auto">
 
@@ -311,14 +306,3 @@ area.onListener('onchange', () => {});
       - `'onchange'`: when the value of some of the points changes
       - `'onmousedown'`: when you click on one of the points
       - `'onmouseup'`: when you release the clicked point
-      
-
-## Development
-
-
-
-## License
-
----
-
-[MIT](https://opensource.org/licenses/MIT) © [Giovane Santos](https://giovanesantossilva.github.io/)
